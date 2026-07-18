@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Makey Makey Dance Dance Revolution</title>
+    <style>
+         /* gut perfect miss etc combo */
+        :root { --cyan: #00eeff; --pink: #8400ff; --gold: #ff9100; }
+
+         /* der kasten über dem spiel */
+        body { 
+            background: #020202; 
+            color: white; 
+            font-family: 'Arial', sans-serif; 
+            text-align: center; margin: 0; 
+            overflow: hidden; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+        }
+        /* spiel starten */
+        #ui { 
+            background: rgba(15, 15, 15, 0.95); 
+            padding: 20px; 
+            border-radius: 12px; 
+            border: 2px solid var(--cyan); 
+            margin-top: 10px; 
+            width: 360px; 
+            z-index: 100; 
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.4); }
+        
+        /* vier reihen */
+        #game-container { 
+            position: relative; 
+            width: 400px; 
+            height: 600px; 
+            background: linear-gradient(180deg, #050505 0%, #111 100%); 
+            border: 4px solid #333; 
+            margin-top: 20px; 
+            overflow: hidden;
+        }
+
+        .lane { 
+            position: absolute; 
+            top: 0; width: 25%; 
+            height: 100%; 
+            border-right: 1px solid #1a1a1a; 
+            z-index: 1; 
+        }
+        
+        /* MEGA GLOWY JUDGMENT LINE */
+        #beat-line { 
+            position: absolute; 
+            top: 440px; 
+            width: 100%; 
+            height: 5px; 
+            background: #fff; 
+            box-shadow: 0 0 10px #fff, 0 0 20px var(--cyan), 0 0 20px var(--cyan), 0 0 60px var(--cyan); 
+            z-index: 15; 
+            opacity: 0.95;
+        }
+         /*pfeile und kasten */
+        .target { 
+            position: absolute; 
+            top: 500px; 
+            width: 62px; 
+            height: 62px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            border: 3px solid #444444e0; 
+            border-radius: 10px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 30px; 
+            color: #5c5c5c; 
+            z-index: 6; 
+            background: rgba(0,0,0,0.8);
+        }
+
+        .arrow { 
+            position: absolute; 
+            width: 60px; 
+            height: 60px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            z-index: 10;
+            clip-path: polygon(40% 0%, 40% 60%, 0% 60%, 50% 100%, 100% 60%, 60% 60%, 60% 0%);
+        }
+        .arrow-0 { transform: translateX(-50%) rotate(90deg); background: #ff3333; filter: drop-shadow(0 0 8px #ff3333); }
+        .arrow-1 { transform: translateX(-50%) rotate(180deg); background: #33ff33; filter: drop-shadow(0 0 8px #33ff33); }
+        .arrow-2 { transform: translateX(-50%) rotate(0deg); background: #3333ff; filter: drop-shadow(0 0 8px #3333ff); }
+        .arrow-3 { transform: translateX(-50%) rotate(-90deg); background: #ffff33; filter: drop-shadow(0 0 8px #ffff33); } 
+
+         /* Combo*/
+        #combo-container { 
+            position: absolute; 
+            top: 100px; 
+            width: 100%; 
+            pointer-events: none;
+            z-index: 50; 
+            display: none; 
+        }
+
+        #combo-text { 
+            font-size: 90px; 
+            font-weight: 900; 
+            color: white; 
+            margin: 0; 
+            text-shadow: 0 0 30px var(--cyan); line-height: 1; 
+        }
+
+        #combo-label { 
+            font-size: 24px; 
+            color: var(--cyan); 
+            margin: 0; 
+            letter-spacing: 8px; 
+            text-shadow: 0 0 10px var(--cyan); 
+        }
+        
+        .combo-bump { animation: comboBump 0.1s ease-out; }
+        @keyframes comboBump { 0% { transform: scale(0.8); } 100% { transform: scale(1.1); } }
+
+        #feedback { position: absolute; top: 120px; width: 100%; font-size: 42px; font-weight: bold; pointer-events: none; opacity: 0; z-index: 60; }
+        .pop { animation: feedbackPop 0.4s ease-out forwards; }
+        @keyframes feedbackPop { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-40px); } }
+        
+        button { 
+            background: var(--pink); 
+            border: none; 
+            color: white;
+            padding: 14px; 
+            width: 100%; cursor: pointer; 
+            font-weight: bold; 
+            border-radius: 6px; 
+            font-size: 16px;
+             text-transform: uppercase; 
+             box-shadow: 0 0 10px var(--pink); 
+             transition: 0.2s; 
+            }
+        button:hover { transform: scale(1.02); filter: brightness(1.2); }
+        .hit-flash { border-color: white !important; background: rgba(255,255,255,0.4) !important; box-shadow: 0 0 40px white; }
+   
+   </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div style="font-size: 22px; margin-bottom:10px;">SCORE: <span id="scoreVal">0</span></div>
+        <input type="file" id="audioFile" accept="audio/mp3">
+        <div id="status" style="color:var(--pink); font-size:13px; margin:8px; font-weight:bold;">BEREIT?</div>
+        <button id="startBtn" disabled>SPIEL STARTEN</button>
+    </div>
+
+    <div id="game-container">
+        <div id="feedback">PERFECT</div>
+        <div id="combo-container">
+            <p id="combo-text">0</p>
+            <p id="combo-label">COMBO</p>
+        </div>
+        <div id="beat-line"></div>
+        <div class="lane" style="left: 0;"><div id="t-0" class="target">←</div></div>
+        <div class="lane" style="left: 25%;"><div id="t-1" class="target">↑</div></div>
+        <div class="lane" style="left: 50%;"><div id="t-2" class="target">↓</div></div>
+        <div class="lane" style="left: 75%; border:none;"><div id="t-3" class="target">→</div></div>
+    </div>
+
+    <script>
+        const audioFile = document.getElementById('audioFile');
+        const startBtn = document.getElementById('startBtn');
+        const status = document.getElementById('status');
+        const scoreVal = document.getElementById('scoreVal');
+        const feedback = document.getElementById('feedback');
+        const comboContainer = document.getElementById('combo-container');
+        const comboText = document.getElementById('combo-text');
+
+        let audioCtx, source, audioBuffer;
+        let beatMap = [];
+        let arrows = [];
+        let score = 0, combo = 0, isPlaying = false, isPaused = false;
+        let startTime = 0;
+        
+        const travelTime = 2.5; 
+        const START_DELAY = 3.0; 
+        const hitZoneY = 440; 
+
+        audioFile.onchange = async () => {
+            status.innerText = "BASS-ANALYSE LÄUFT...";
+            startBtn.disabled = true;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const fileData = await audioFile.files[0].arrayBuffer();
+            audioBuffer = await audioCtx.decodeAudioData(fileData);
+            await extractRealBeats(audioBuffer);
+            status.innerText = "BASS GEFUNDEN! START?";
+            startBtn.disabled = false;
+        };
+
+        async function extractRealBeats(buffer) {
+            const offlineCtx = new OfflineAudioContext(1, buffer.length, buffer.sampleRate);
+            const source = offlineCtx.createBufferSource();
+            source.buffer = buffer;
+            const filter = offlineCtx.createBiquadFilter();
+            filter.type = "lowpass"; filter.frequency.value = 100;
+            source.connect(filter); filter.connect(offlineCtx.destination);
+            source.start();
+            const renderedBuffer = await offlineCtx.startRendering();
+            const data = renderedBuffer.getChannelData(0);
+            
+            beatMap = [];
+            let lastBeatTime = -1;
+            const step = 1024;
+            let energyData = [];
+
+            for (let i = 0; i < data.length; i += step) {
+                let energy = 0;
+                for (let j = 0; j < step && (i+j) < data.length; j++) energy += data[i+j] * data[i+j];
+                energyData.push(energy);
+            }
+
+            for (let i = 10; i < energyData.length - 10; i++) {
+                let prevAvg = 0;
+                for (let j = i-10; j < i; j++) prevAvg += energyData[j];
+                prevAvg /= 10;
+                let time = (i * step) / buffer.sampleRate;
+                if (energyData[i] > prevAvg * 2.6 && (time - lastBeatTime) > 0.44) {
+                    beatMap.push({ time: time + START_DELAY, lane: Math.floor(Math.random() * 4), spawned: false });
+                    lastBeatTime = time;
+                }
+            }
+        }
+
+        function resetCombo() {
+            combo = 0;
+            comboContainer.style.display = "none";
+            comboText.innerText = "0";
+        }
+
+        function addCombo() {
+            combo++;
+            comboText.innerText = combo;
+            comboContainer.style.display = "block";
+            comboContainer.classList.remove('combo-bump');
+            void comboContainer.offsetWidth; 
+            comboContainer.classList.add('combo-bump');
+        }
+
+        function showFeedback(text, color) {
+            feedback.innerText = text; feedback.style.color = color;
+            feedback.classList.remove('pop'); void feedback.offsetWidth; feedback.classList.add('pop');
+        }
+
+        function gameLoop() {
+            if (!isPlaying || isPaused) return;
+            
+            let songTime = audioCtx.currentTime - startTime;
+
+            beatMap.forEach(beat => {
+                if (!beat.spawned && songTime >= (beat.time - travelTime)) {
+                    const el = document.createElement('div');
+                    el.className = `arrow arrow-${beat.lane}`;
+                    document.querySelectorAll('.lane')[beat.lane].appendChild(el);
+                    arrows.push({ el, lane: beat.lane, beatTime: beat.time });
+                    beat.spawned = true;
+                }
+            });
+
+            for (let i = arrows.length - 1; i >= 0; i--) {
+                let a = arrows[i];
+                let elapsed = (audioCtx.currentTime - startTime) - (a.beatTime - travelTime);
+                let progress = elapsed / travelTime;
+                a.el.style.top = (progress * hitZoneY) + 'px';
+
+                if (progress > 1.25) {
+                    a.el.remove(); arrows.splice(i, 1);
+                    showFeedback("MISS", "#666");
+                    resetCombo();
+                }
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onkeydown = (e) => {
+            const keys = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'];
+            const laneIdx = keys.indexOf(e.key);
+            if (laneIdx !== -1 && isPlaying && !isPaused) {
+                document.getElementById(`t-${laneIdx}`).classList.add('hit-flash');
+                setTimeout(() => document.getElementById(`t-${laneIdx}`).classList.remove('hit-flash'), 100);
+
+                let now = audioCtx.currentTime - startTime;
+                for (let i = 0; i < arrows.length; i++) {
+                    let a = arrows[i];
+                    if (a.lane === laneIdx) {
+                        let diff = Math.abs(now - a.beatTime);
+                        if (diff < 0.35) { 
+                            if (diff < 0.1) { 
+                                score += 100; showFeedback("PERFECT", "var(--gold)"); addCombo();
+                            } else if (diff < 0.22) { 
+                                score += 50; showFeedback("GOOD", "#33ff33"); addCombo();
+                            } else { 
+                                score += 10; showFeedback("BAD", "#ff3333"); resetCombo();
+                            }
+                            scoreVal.innerText = score;
+                            a.el.remove(); arrows.splice(i, 1);
+                            break;
+                        }
+                    }
+                }
+            }
+        };
+
+        startBtn.onclick = () => {
+            if (!isPlaying) {
+                // Erster Start
+                source = audioCtx.createBufferSource();
+                source.buffer = audioBuffer;
+                source.connect(audioCtx.destination);
+                source.start(0);
+                startTime = audioCtx.currentTime;
+                isPlaying = true;
+                startBtn.innerText = "PAUSE";
+                gameLoop();
+            } else {
+                // Pause oder Resume
+                if (!isPaused) {
+                    audioCtx.suspend();
+                    isPaused = true;
+                    startBtn.innerText = "RESUME";
+                } else {
+                    audioCtx.resume();
+                    isPaused = false;
+                    startBtn.innerText = "PAUSE";
+                    gameLoop(); // Loop wieder anstoßen
+                }
+            }
+        };
+    </script>
+</body>
+</html>
